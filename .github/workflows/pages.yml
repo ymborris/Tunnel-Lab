@@ -28,7 +28,7 @@ jobs:
       - run: npm run build:pages
         env:
           NEXT_PUBLIC_TUNNELLAB_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          NEXT_PUBLIC_TUNNELLAB_API_ORIGIN: ${{ vars.TUNNELLAB_API_ORIGIN }}
+          NEXT_PUBLIC_TUNNELLAB_API_ORIGIN: ${{ vars.TUNNELLAB_API_ORIGIN || 'https://tunnellab-api.vercel.app' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
