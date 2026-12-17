@@ -1,0 +1,134 @@
+name: TunnelLab Android setup
+run-name: ${{ inputs.task }}
+
+'on':
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Choose a task
+        type: choice
+        required: true
+        default: Import project files
+        options:
+          - Import project files
+          - Publish frontend
+
+permissions: {}
+
+jobs:
+  import-source:
+    if: inputs.task == 'Import project files'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the TunnelLab source ZIP
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from shutil import copyfileobj
+          from stat import S_ISLNK
+          from zipfile import ZipFile
+
+          repo = Path.cwd().resolve()
+          if any((repo / p).exists() for p in ('package.json', 'src', 'scripts/build-pages.mjs')):
+              raise SystemExit('Project files are already present; use Publish frontend instead.')
+
+          archives = sorted(repo.glob('tunnellab-ai-source*.zip'))
+          if len(archives) != 1:
+              raise SystemExit('Upload and commit exactly one TunnelLab full source ZIP at the root of this repo.')
+
+          required = {'package.json', 'package-lock.json', 'src/app/page.tsx', 'scripts/build-pages.mjs'}
+          with ZipFile(archives[0]) as archive:
+              members = [item for item in archive.infolist() if not item.is_dir()]
+              if len(members) > 300 or sum(item.file_size for item in members) > 10 * 1024 * 1024:
+                  raise SystemExit('Archive exceeds the limits for this source bundle.')
+              files = {}
+              for item in members:
+                  path = PurePosixPath(item.filename)
+                  if (path.is_absolute() or '..' in path.parts or '\\' in item.filename
+                          or len(path.parts) < 2 or path.parts[0] not in ('tunnellab-ai-source', 'tunnellab-ai')
+                          or S_ISLNK(item.external_attr >> 16)):
+                      raise SystemExit('Unexpected archive format. Use the downloaded TunnelLab full source ZIP.')
+                  relative = PurePosixPath(*path.parts[1:])
+                  if relative.parts[:2] == ('.github', 'workflows'):
+                      # This manually installed workflow handles both import and Pages publishing.
+                      # Never create or overwrite workflow files with the import job's token.
+                      continue
+                  if any(p.lower() == '.git' or (p.startswith('.env') and p != '.env.example') for p in relative.parts):
+                      raise SystemExit('Archive contains Git metadata or an environment file; nothing was imported.')
+                  name = relative.as_posix()
+                  if name in files:
+                      raise SystemExit('Archive contains duplicate file paths.')
+                  target = repo / name
+                  if target.is_symlink():
+                      raise SystemExit(f'Cannot overwrite {name}.')
+                  if target.exists():
+                      if name == 'README.md' and target.is_file():
+                          print('Keeping the README.md already in your repository.')
+                          continue
+                      raise SystemExit(f'Cannot overwrite {name}.')
+                  for parent in target.parents:
+                      if parent == repo:
+                          break
+                      if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
+                          raise SystemExit(f'Conflicting path for {name}.')
+                  files[name] = item
+              if not required.issubset(files):
+                  raise SystemExit('The ZIP is missing frontend files. Use the full source ZIP, not the API-only bundle.')
+              for name, item in files.items():
+                  target = repo / name
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with archive.open(item) as entry, target.open('xb') as output:
+                      copyfileobj(entry, output)
+              print(f'Imported {len(files)} files; the source ZIP was kept.')
+          PY
+      - name: Commit project files to this branch
+        shell: bash
+        run: |
+          test "$GITHUB_REF_TYPE" = branch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          git commit -m 'Import TunnelLab AI source'
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+
+  build:
+    if: inputs.task == 'Publish frontend'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source was imported
+        run: test -f package.json || (echo 'Run the Import project files task first.' && exit 1)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm ci
+      - run: npm run build:pages
+        env:
+          NEXT_PUBLIC_TUNNELLAB_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_TUNNELLAB_API_ORIGIN: ${{ vars.TUNNELLAB_API_ORIGIN }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish
