@@ -1,0 +1,9 @@
+{
+  "name": "tunnellab-node-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone authorized network diagnostics API for TunnelLab AI",
+  "engines": { "node": ">=20.19" },
+  "scripts": { "start": "node --env-file-if-exists=.env server/backend/index.js" },
+  "dependencies": { "ipaddr.js": "2.5.0" }
+}

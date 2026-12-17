@@ -1,0 +1,13 @@
+/node_modules
+/.next
+/out
+/.pages-stage
+/.assets
+/test-results
+/playwright-report
+*.tsbuildinfo
+.env*
+!.env.example
+next-env.d.ts
+/build
+/releases

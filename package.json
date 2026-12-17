@@ -1,0 +1,41 @@
+{
+  "name": "tunnellab-ai",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0",
+    "build": "next build --webpack",
+    "start": "next start --hostname 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "build:pages": "node scripts/build-pages.mjs",
+    "build:api": "node scripts/build-api.mjs",
+    "start:api": "node --env-file-if-exists=.env build/backend/server/backend/index.js",
+    "dev:api": "tsx watch --env-file-if-exists=.env src/backend/index.ts",
+    "test:pages": "npm run build:api && node scripts/test-pages.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.8",
+    "@fontsource-variable/space-grotesk": "^5.2.10",
+    "@fontsource/ibm-plex-mono": "^5.2.8",
+    "ipaddr.js": "^2.3.0",
+    "lucide-react": "^0.562.0",
+    "next": "16.5.3",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@tailwindcss/postcss": "^4.1.18",
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.18",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

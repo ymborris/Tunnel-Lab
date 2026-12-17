@@ -1,0 +1,17 @@
+.git
+.assets
+.next
+.pages-stage
+.npm
+.cache
+node_modules
+**/node_modules
+build
+out
+releases
+test-results
+playwright-report
+*.tsbuildinfo
+.env*
+**/.env*
+!.env.example
